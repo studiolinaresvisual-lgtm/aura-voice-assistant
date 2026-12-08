@@ -13,7 +13,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
-import * as DocumentPicker from 'expo-document-picker';
 import { useKeepAwake } from 'expo-keep-awake';
 import { VoiceOrb } from '../components/VoiceOrb';
 import { VoiceClient } from '../services/voiceClient';
@@ -56,6 +55,7 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
     setMessages((prev) => {
       const now = Date.now();
       const last = prev[prev.length - 1];
+      // Unir fragmentos consecutivos del mismo turno (user o assistant) en un solo párrafo
       if (role !== 'system' && last && last.role === role && now - last.timestamp < 20000) {
         const needsSpace =
           last.text.length > 0 &&
@@ -87,6 +87,7 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
       onStatusChange: (next, detail) => {
         setStatus(next);
         if (next === 'error') {
+          // Cambio automático a Modo Offline si se cae el internet
           setOfflineMode(true);
           setStatusDetail('Sin internet — cambiado automáticamente a Modo Offline local');
           return;
@@ -268,38 +269,6 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
     ]);
   };
 
-  const handleUploadPress = async () => {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: '*/*',
-        copyToCacheDirectory: true,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const file = result.assets[0];
-        const notificationText = `[Archivo adjunto: ${file.name}]`;
-        pushMessage('user', notificationText);
-
-        const promptText = `He subido un archivo llamado "${file.name}". Por favor, tenlo en cuenta para nuestra conversación.`;
-        if (offlineMode) {
-          pushMessage('assistant', `Recibí tu archivo "${file.name}". ¿Qué te gustaría hacer con él?`);
-        } else {
-          if (!clientRef.current) return;
-          if (status === 'idle' || status === 'error') {
-            await clientRef.current.startSession();
-            setTimeout(() => {
-              clientRef.current?.sendText(promptText);
-            }, 1000);
-          } else {
-            clientRef.current.sendText(promptText);
-          }
-        }
-      }
-    } catch (error) {
-      Alert.alert('Error', 'No se pudo seleccionar el archivo.');
-    }
-  };
-
   useEffect(() => {
     if (visionSignal > 0) {
       void handleClipboardVision();
@@ -414,9 +383,6 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
       <View style={styles.inputBar}>
         <Pressable onPress={handleVisionPress} style={styles.visionBtn}>
           <Ionicons name="eye-outline" size={20} color="#7DD3FC" />
-        </Pressable>
-        <Pressable onPress={() => void handleUploadPress()} style={styles.visionBtn}>
-          <Ionicons name="cloud-upload-outline" size={20} color="#34D399" />
         </Pressable>
         <TextInput
           value={textInput}

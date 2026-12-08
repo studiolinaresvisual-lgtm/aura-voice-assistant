@@ -1,59 +1,6 @@
 import * as Linking from 'expo-linking';
 import * as Haptics from 'expo-haptics';
-import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
 import type { PhoneActionPayload } from '../types';
-
-/**
- * Gestiona la selección de archivos locales, solicitud de permisos y subida/análisis para Aura Voz.
- */
-export async function pickAndAnalyzeDocument(): Promise<{ ok: boolean; label: string; text?: string }> {
-  try {
-    await Haptics.selectionAsync();
-
-    // 1. Selección del archivo local mediante Expo DocumentPicker
-    const result = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain', 'application/json'],
-      copyToCacheDirectory: true,
-      multiple: false,
-    });
-
-    if (result.canceled || !result.assets || result.assets.length === 0) {
-      return { ok: false, label: 'Selección de archivo cancelada' };
-    }
-
-    const asset = result.assets[0];
-    const fileUri = asset.uri;
-    const fileName = asset.name || 'archivo_seleccionado';
-    const mimeType = asset.mimeType || 'text/plain';
-
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-
-    // 2. Lectura y procesamiento del archivo local para análisis de contenido
-    let fileContent = '';
-    try {
-      if (mimeType.includes('text') || mimeType.includes('json') || fileName.endsWith('.txt') || fileName.endsWith('.json')) {
-        fileContent = await FileSystem.readAsStringAsync(fileUri, { encoding: FileSystem.EncodingType.UTF8 });
-      } else {
-        // Para binarios/PDF/Word se prepara el flujo de subida al backend o extracción nativa
-        fileContent = `[Archivo binario o enriquecido: ${fileName} (${mimeType})] - URI: ${fileUri}`;
-      }
-    } catch (readError) {
-      console.warn('No se pudo leer el archivo directamente como texto, preparando flujo de metadatos:', readError);
-      fileContent = `[Archivo: ${fileName}]`;
-    }
-
-    // 3. Simulación o ejecución del flujo de subida y análisis integrado con Aura
-    return {
-      ok: true,
-      label: `Archivo analizado: ${fileName}`,
-      text: fileContent,
-    };
-  } catch (error) {
-    console.error('Error en pickAndAnalyzeDocument:', error);
-    return { ok: false, label: 'Error al procesar el archivo seleccionado' };
-  }
-}
 
 /**
  * Ejecuta acciones reales en el iPhone ordenadas por voz:

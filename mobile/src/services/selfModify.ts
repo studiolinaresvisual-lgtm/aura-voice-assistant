@@ -48,6 +48,7 @@ Modifica el archivo "${cleanPath}" siguiendo exactamente esta instrucción del u
 REGLAS ESTRICTAS:
 - Devuelve ÚNICAMENTE el código fuente completo actualizado del archivo, sin explicaciones ni bloques markdown (\`\`\`).
 - Mantén 100% compatibilidad con TypeScript estricto y las importaciones existentes.
+- PROHIBIDO importar librerías o paquetes que no estén ya instalados en el .ipa. Solo puedes usar: react, react-native, @expo/vector-icons, expo-audio, expo-speech, expo-clipboard, expo-image-picker, expo-file-system, expo-haptics, expo-linking, expo-updates, @react-native-async-storage/async-storage y archivos locales de ./ o ../.
 
 CÓDIGO ACTUAL:
 ${currentCode}`

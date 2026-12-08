@@ -12,6 +12,8 @@
       "bundleIdentifier": "com.personal.auravoice",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Aura necesita acceso al micrófono para conversar contigo por voz en tiempo real.",
+        "NSPhotoLibraryUsageDescription": "Aura necesita acceso a tus fotos/capturas para ver lo que estás viendo en pantalla y ayudarte.",
+        "NSCameraUsageDescription": "Aura necesita acceso a la cámara cuando quieras mostrarle algo en vivo.",
         "NSLocalNetworkUsageDescription": "Aura se conecta a tu servidor local por Wi-Fi para procesar la voz y tu cerebro personal.",
         "UIBackgroundModes": [
           "audio"

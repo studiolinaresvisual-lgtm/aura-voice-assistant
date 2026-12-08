@@ -382,6 +382,27 @@ export class VoiceClient {
     }
   }
 
+  sendImageFrame(base64Jpeg: string, prompt?: string): void {
+    const clean = base64Jpeg.replace(/^data:image\/[a-z]+;base64,/i, '').trim();
+    if (!clean) return;
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(
+        JSON.stringify({
+          realtimeInput: {
+            video: {
+              mimeType: 'image/jpeg',
+              data: clean,
+            },
+          },
+        })
+      );
+      this.callbacks.onTranscript('system', '👁️ Captura enviada a Aura — pregúntale lo que quieras');
+      if (prompt) {
+        this.ws.send(JSON.stringify({ realtimeInput: { text: prompt } }));
+      }
+    }
+  }
+
   private async handleRawMessage(rawData: unknown): Promise<void> {
     let text = '';
     if (typeof rawData === 'string') {

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -10,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
+import * as ImagePicker from 'expo-image-picker';
 import { useKeepAwake } from 'expo-keep-awake';
 import { VoiceOrb } from '../components/VoiceOrb';
 import { VoiceClient } from '../services/voiceClient';
@@ -24,12 +27,14 @@ import type { AppSettings, TranscriptItem, VoiceStatus } from '../types';
 interface VoiceScreenProps {
   settings: AppSettings;
   autoStartSignal: number;
+  visionSignal?: number;
   onBrainUpdated?: () => void;
 }
 
 export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   settings,
   autoStartSignal,
+  visionSignal = 0,
   onBrainUpdated,
 }) => {
   useKeepAwake();
@@ -191,6 +196,68 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
     }
   };
 
+  const sendImageToLive = async (base64Jpeg: string, autoPrompt?: string) => {
+    if (!clientRef.current) return;
+    if (status === 'idle' || status === 'error') {
+      setOfflineMode(false);
+      await clientRef.current.startSession();
+      setTimeout(() => {
+        clientRef.current?.sendImageFrame(base64Jpeg, autoPrompt);
+      }, 1300);
+    } else {
+      clientRef.current.sendImageFrame(base64Jpeg, autoPrompt);
+    }
+  };
+
+  const handleClipboardVision = async () => {
+    try {
+      const img = await Clipboard.getImageAsync({ format: 'jpeg' });
+      if (!img?.data) {
+        Alert.alert(
+          'Sin captura en portapapeles',
+          'Haz una captura de pantalla (o usa tu Atajo de "aura://vision") y toca de nuevo.'
+        );
+        return;
+      }
+      await sendImageToLive(
+        img.data,
+        'Acabo de compartirte una captura de lo que estoy viendo en mi pantalla. Dime brevemente qué ves y pregúntame en qué te ayudo con ello.'
+      );
+    } catch {
+      Alert.alert('Error', 'No se pudo leer la imagen del portapapeles.');
+    }
+  };
+
+  const handleVisionPress = () => {
+    Alert.alert('Mostrar pantalla a Aura', '¿Cómo quieres mostrarle lo que ves?', [
+      { text: 'Leer captura del portapapeles', onPress: () => void handleClipboardVision() },
+      {
+        text: 'Elegir captura / foto',
+        onPress: async () => {
+          const res = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
+            base64: true,
+            quality: 0.65,
+          });
+          const asset = res.assets?.[0];
+          if (!res.canceled && asset?.base64) {
+            await sendImageToLive(
+              asset.base64,
+              'Mira esta imagen de mi pantalla. Confírmame qué ves y espera mi indicación.'
+            );
+          }
+        },
+      },
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
+  };
+
+  useEffect(() => {
+    if (visionSignal > 0) {
+      void handleClipboardVision();
+    }
+  }, [visionSignal]);
+
   const isSessionActive = status !== 'idle' && status !== 'error';
 
   return (
@@ -297,6 +364,9 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
       />
 
       <View style={styles.inputBar}>
+        <Pressable onPress={handleVisionPress} style={styles.visionBtn}>
+          <Ionicons name="eye-outline" size={20} color="#7DD3FC" />
+        </Pressable>
         <TextInput
           value={textInput}
           onChangeText={setTextInput}
@@ -414,6 +484,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 14,
+  },
+  visionBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#131A2E',
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sendBtn: {
     width: 38,

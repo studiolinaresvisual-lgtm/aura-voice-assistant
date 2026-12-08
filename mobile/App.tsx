@@ -16,6 +16,7 @@ export default function App() {
   const [tab, setTab] = useState<TabKey>('voice');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [autoStartSignal, setAutoStartSignal] = useState(0);
+  const [visionSignal, setVisionSignal] = useState(0);
   const [brainRefreshSignal, setBrainRefreshSignal] = useState(0);
 
   useEffect(() => {
@@ -25,7 +26,11 @@ export default function App() {
   useEffect(() => {
     const handleUrl = (url: string | null) => {
       if (!url) return;
-      if (url.toLowerCase().includes('listen')) {
+      const lower = url.toLowerCase();
+      if (lower.includes('vision')) {
+        setTab('voice');
+        setVisionSignal((n) => n + 1);
+      } else if (lower.includes('listen')) {
         setTab('voice');
         setAutoStartSignal((n) => n + 1);
       }
@@ -51,6 +56,7 @@ export default function App() {
             <VoiceScreen
               settings={settings}
               autoStartSignal={autoStartSignal}
+              visionSignal={visionSignal}
               onBrainUpdated={() => setBrainRefreshSignal((n) => n + 1)}
             />
           )}

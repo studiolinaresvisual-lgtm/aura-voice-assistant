@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
@@ -10,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Updates from 'expo-updates';
 import { loadLocalBrain, updateLocalProfile } from '../services/localBrain';
 import type { AppSettings } from '../types';
 
@@ -29,6 +31,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [handsFreeMode, setHandsFreeMode] = useState(settings.handsFreeMode);
   const [assistantName, setAssistantName] = useState('Aura');
   const [voiceName, setVoiceName] = useState('Aoede');
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  const handleCheckOtaUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const check = await Updates.checkForUpdateAsync();
+      if (!check.isAvailable) {
+        Alert.alert('Todo al día', 'Ya tienes la última versión instalada en tu iPhone.');
+        return;
+      }
+      await Updates.fetchUpdateAsync();
+      Alert.alert(
+        'Actualización descargada',
+        'Se reiniciará Aura Voz para aplicar las mejoras automáticamente.',
+        [{ text: 'Aplicar ahora', onPress: () => void Updates.reloadAsync() }]
+      );
+    } catch (e) {
+      Alert.alert(
+        'Aviso OTA',
+        e instanceof Error
+          ? e.message
+          : 'Solo disponible en la app nativa instalada con el último .ipa.'
+      );
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   useEffect(() => {
     void loadLocalBrain().then((b) => {
@@ -122,6 +151,24 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
         <Pressable onPress={handleSaveAll} style={styles.primaryBtn}>
           <Text style={styles.primaryBtnText}>Guardar cambios</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Auto-actualizaciones (sin Sideloadly)</Text>
+        <Text style={styles.hint}>
+          Cuando tú o Aura modifiquen su código en GitHub, la app descarga las mejoras automáticamente al abrirse.
+        </Text>
+        <Pressable
+          onPress={() => void handleCheckOtaUpdate()}
+          disabled={checkingUpdate}
+          style={styles.primaryBtn}
+        >
+          {checkingUpdate ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.primaryBtnText}>Buscar y aplicar actualización ahora</Text>
+          )}
         </Pressable>
       </View>
 

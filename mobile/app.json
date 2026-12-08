@@ -7,9 +7,21 @@
     "scheme": "aura",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#070913",
+    "owner": "lixtto",
+    "updates": {
+      "url": "https://u.expo.dev/d509640d-a5b5-4739-add6-3aa8d9f12f21",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.personal.auravoice",
+      "runtimeVersion": {
+        "policy": "appVersion"
+      },
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Aura necesita acceso al micrófono para conversar contigo por voz en tiempo real.",
         "NSPhotoLibraryUsageDescription": "Aura necesita acceso a tus fotos/capturas para ver lo que estás viendo en pantalla y ayudarte.",
@@ -42,11 +54,19 @@
     "android": {
       "package": "com.personal.auravoice",
       "permissions": [
-        "RECORD_AUDIO"
+        "RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
     },
     "plugins": [
       "expo-audio"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d509640d-a5b5-4739-add6-3aa8d9f12f21"
+      }
+    }
   }
 }

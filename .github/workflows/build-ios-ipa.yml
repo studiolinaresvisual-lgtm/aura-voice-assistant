@@ -5,7 +5,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'mobile/**'
+      - 'mobile/app.json'
+      - 'mobile/package.json'
       - '.github/workflows/build-ios-ipa.yml'
 
 jobs:

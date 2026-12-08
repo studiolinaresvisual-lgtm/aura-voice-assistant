@@ -121,7 +121,7 @@ ${currentCode}`;
   const putData = (await putRes.json()) as { commit?: { html_url?: string } };
   return {
     ok: true,
-    message: `Modifiqué "${cleanPath}" en tu GitHub y ya se lanzó la nueva compilación automática del .ipa.`,
+    message: `Modifiqué "${cleanPath}" en tu GitHub. En unos 30 segundos se publicará la actualización automática OTA; solo cierra y vuelve a abrir la app (o toca "Buscar actualización" en Ajustes) sin usar Sideloadly.`,
     commitUrl: putData.commit?.html_url,
   };
 }

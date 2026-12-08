@@ -1,0 +1,39 @@
+name: Publish OTA Self-Update (Expo EAS Update)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/src/**'
+      - 'mobile/App.tsx'
+      - 'mobile/app.json'
+
+jobs:
+  ota-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm install --legacy-peer-deps
+
+      - name: TypeScript safety check before publishing OTA
+        working-directory: mobile
+        run: npm run typecheck
+
+      - name: Publish OTA Update to production channel
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PUBLIC_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: npx --yes eas-cli update --channel production --message "${{ github.event.head_commit.message }}" --non-interactive

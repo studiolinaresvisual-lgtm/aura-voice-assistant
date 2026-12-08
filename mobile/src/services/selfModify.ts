@@ -12,48 +12,36 @@ function encodeUtf8Base64(text: string): string {
   return bytesToBase64(new TextEncoder().encode(text));
 }
 
-/**
- * Permite que Aura lea uno de sus propios archivos en GitHub, genere la modificación
- * solicitada usando Gemini y haga commit automático para disparar una nueva compilación del .ipa.
- */
-export async function selfModifyCodeOnGitHub(params: {
+async function editSingleFileOnGitHub(params: {
   geminiApiKey: string;
-  githubToken: string;
-  filePath: string;
+  headers: Record<string, string>;
+  cleanPath: string;
   instruction: string;
 }): Promise<{ ok: boolean; message: string; commitUrl?: string }> {
-  const { geminiApiKey, githubToken, filePath, instruction } = params;
-  const cleanPath = filePath.trim().replace(/^\/+/, '');
+  const { geminiApiKey, headers, cleanPath, instruction } = params;
 
-  if (!githubToken.trim()) {
-    return {
-      ok: false,
-      message:
-        'Para modificar mi propio código fuente necesito que pegues un Token Personal de GitHub (con permiso repo) en la pestaña Ajustes.',
-    };
-  }
-
-  const headers = {
-    Authorization: `Bearer ${githubToken.trim()}`,
-    Accept: 'application/vnd.github+json',
-    'Content-Type': 'application/json',
-  };
-
-  // 1. Leer el archivo actual desde GitHub
   const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${cleanPath}?ref=${GITHUB_BRANCH}`;
   const getRes = await fetch(apiUrl, { headers });
-  if (!getRes.ok) {
+
+  let currentCode = '';
+  let sha: string | undefined;
+
+  if (getRes.ok) {
+    const fileData = (await getRes.json()) as { sha: string; content: string };
+    sha = fileData.sha;
+    currentCode = decodeUtf8Base64(fileData.content);
+  } else if (getRes.status === 404 && cleanPath.startsWith('mobile/src/')) {
+    // Permite crear archivos nuevos dentro de mobile/src/ si Aura decide crear un servicio o pantalla nueva
+    currentCode = '';
+  } else {
     return {
       ok: false,
-      message: `No encontré el archivo "${cleanPath}" en GitHub (HTTP ${getRes.status}).`,
+      message: `No encontré "${cleanPath}" en GitHub (HTTP ${getRes.status}). Usa rutas reales como mobile/src/screens/VoiceScreen.tsx o mobile/src/components/VoiceOrb.tsx.`,
     };
   }
 
-  const fileData = (await getRes.json()) as { sha: string; content: string };
-  const currentCode = decodeUtf8Base64(fileData.content);
-
-  // 2. Pedir a Gemini que produzca el archivo actualizado completo y válido
-  const prompt = `Eres el motor de auto-modificación de Aura Voz (React Native + Expo + TypeScript).
+  const prompt = sha
+    ? `Eres el motor de auto-modificación de Aura Voz (React Native + Expo + TypeScript).
 Modifica el archivo "${cleanPath}" siguiendo exactamente esta instrucción del usuario:
 "${instruction}"
 
@@ -62,7 +50,13 @@ REGLAS ESTRICTAS:
 - Mantén 100% compatibilidad con TypeScript estricto y las importaciones existentes.
 
 CÓDIGO ACTUAL:
-${currentCode}`;
+${currentCode}`
+    : `Eres el motor de auto-modificación de Aura Voz (React Native + Expo + TypeScript).
+Crea el archivo nuevo "${cleanPath}" siguiendo esta instrucción del usuario:
+"${instruction}"
+
+REGLAS ESTRICTAS:
+- Devuelve ÚNICAMENTE el código fuente completo en TypeScript estricto, sin explicaciones ni bloques markdown (\`\`\`).`;
 
   const aiRes = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
@@ -88,25 +82,25 @@ ${currentCode}`;
     aiData.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
   ).trim();
 
-  // Quitar posibles fences markdown si el modelo los incluyó
   newCode = newCode.replace(/^```[a-zA-Z]*\n/, '').replace(/\n```$/, '').trim();
 
   if (!newCode || newCode.length < 20) {
-    return { ok: false, message: 'No se pudo generar un código válido para la modificación.' };
+    return { ok: false, message: `No se pudo generar código válido para "${cleanPath}".` };
   }
 
-  // 3. Hacer commit directamente al repositorio de GitHub (dispara GitHub Actions automáticamente)
+  const putBody: Record<string, string> = {
+    message: `Aura auto-mejora (${cleanPath}): ${instruction.slice(0, 64)}`,
+    content: encodeUtf8Base64(newCode),
+    branch: GITHUB_BRANCH,
+  };
+  if (sha) putBody.sha = sha;
+
   const putRes = await fetch(
     `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${cleanPath}`,
     {
       method: 'PUT',
       headers,
-      body: JSON.stringify({
-        message: `Aura auto-mejora: ${instruction.slice(0, 72)}`,
-        content: encodeUtf8Base64(newCode),
-        sha: fileData.sha,
-        branch: GITHUB_BRANCH,
-      }),
+      body: JSON.stringify(putBody),
     }
   );
 
@@ -114,14 +108,78 @@ ${currentCode}`;
     const errText = await putRes.text();
     return {
       ok: false,
-      message: `No se pudo guardar el cambio en GitHub (HTTP ${putRes.status}): ${errText.slice(0, 100)}`,
+      message: `No se pudo guardar "${cleanPath}" en GitHub (HTTP ${putRes.status}): ${errText.slice(0, 100)}`,
     };
   }
 
   const putData = (await putRes.json()) as { commit?: { html_url?: string } };
   return {
     ok: true,
-    message: `Modifiqué "${cleanPath}" en tu GitHub. En unos 30 segundos se publicará la actualización automática OTA; solo cierra y vuelve a abrir la app (o toca "Buscar actualización" en Ajustes) sin usar Sideloadly.`,
+    message: `"${cleanPath}" actualizado`,
     commitUrl: putData.commit?.html_url,
+  };
+}
+
+/**
+ * Permite que Aura modifique uno o varios archivos (separados por coma) en GitHub
+ * y dispare la publicación automática OTA en ~30 segundos.
+ */
+export async function selfModifyCodeOnGitHub(params: {
+  geminiApiKey: string;
+  githubToken: string;
+  filePath: string;
+  instruction: string;
+}): Promise<{ ok: boolean; message: string; commitUrl?: string }> {
+  const { geminiApiKey, githubToken, filePath, instruction } = params;
+
+  if (!githubToken.trim()) {
+    return {
+      ok: false,
+      message:
+        'Para modificar mi propio código fuente necesito que pegues tu Token de GitHub en la pestaña Ajustes.',
+    };
+  }
+
+  const headers = {
+    Authorization: `Bearer ${githubToken.trim()}`,
+    Accept: 'application/vnd.github+json',
+    'Content-Type': 'application/json',
+  };
+
+  const paths = filePath
+    .split(',')
+    .map((p) => p.trim().replace(/^\/+/, ''))
+    .filter(Boolean);
+
+  if (paths.length === 0) {
+    return { ok: false, message: 'No se especificó ninguna ruta de archivo válida.' };
+  }
+
+  const results: string[] = [];
+  let lastUrl: string | undefined;
+  let anyOk = false;
+
+  for (const cleanPath of paths) {
+    const r = await editSingleFileOnGitHub({
+      geminiApiKey,
+      headers,
+      cleanPath,
+      instruction,
+    });
+    results.push(r.message);
+    if (r.ok) {
+      anyOk = true;
+      lastUrl = r.commitUrl;
+    }
+  }
+
+  if (!anyOk) {
+    return { ok: false, message: results.join(' | ') };
+  }
+
+  return {
+    ok: true,
+    message: `${results.join(', ')}. En unos 30 segundos se publicará la actualización OTA automática; toca "Buscar actualización" en Ajustes o reinicia la app.`,
+    commitUrl: lastUrl,
   };
 }

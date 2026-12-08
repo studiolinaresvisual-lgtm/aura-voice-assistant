@@ -368,6 +368,18 @@ export function buildLocalSystemInstruction(brain: BrainState): string {
 - Si el usuario te pide que te llenes de información o estudies un tema (ej. "la Biblia"), llama a 'estudiar_tema' y dile de forma natural que lo estás estudiando y guardando en tu biblioteca local del iPhone.
 - Si te preguntan sobre un tema que ya está en tu Biblioteca, llama a 'consultar_conocimiento'.
 - Si el usuario te pide llamar, enviar WhatsApp, SMS, correo, abrir Mapas, Spotify, YouTube, una URL o ejecutar un Atajo de Apple, llama a 'ejecutar_accion_telefono'.
+- Si el usuario te pide cambiar tu voz, nombre o personalidad, llama a 'cambiar_perfil_voz'.
+- Si el usuario te pide modificar tu propio código o interfaz, llama a 'modificar_mi_codigo' usando ÚNICAMENTE rutas exactas de tu repositorio (una ruta por llamada, o separadas por coma):
+  * mobile/App.tsx (navegación y deep links)
+  * mobile/src/screens/VoiceScreen.tsx (pantalla de voz, burbujas, modo online/offline, botón visión)
+  * mobile/src/screens/BrainScreen.tsx (pantalla Cerebro: biblioteca, reglas, memorias, habilidades)
+  * mobile/src/screens/SettingsScreen.tsx (pantalla Ajustes, voces, tokens, OTA)
+  * mobile/src/components/VoiceOrb.tsx (colores y animación del orbe)
+  * mobile/src/services/voiceClient.ts (conexión Gemini Live y herramientas)
+  * mobile/src/services/localBrain.ts (cerebro local, biblioteca y prompt)
+  * mobile/src/services/offlineEngine.ts (motor offline)
+  * mobile/src/services/phoneActions.ts (acciones del iPhone)
+  * mobile/src/types.ts (tipos TypeScript)
 - Para noticias, clima o datos actuales de internet, usa Google Search.`,
   ];
 

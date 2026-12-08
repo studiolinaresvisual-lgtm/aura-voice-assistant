@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Aura Voz",
+    "slug": "aura-voice-assistant",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "aura",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#070913",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.personal.auravoice",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Aura necesita acceso al micrófono para conversar contigo por voz en tiempo real.",
+        "NSLocalNetworkUsageDescription": "Aura se conecta a tu servidor local por Wi-Fi para procesar la voz y tu cerebro personal.",
+        "UIBackgroundModes": [
+          "audio"
+        ],
+        "LSApplicationQueriesSchemes": [
+          "whatsapp",
+          "shortcuts",
+          "spotify",
+          "youtube",
+          "maps",
+          "tel",
+          "sms",
+          "mailto"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.personal.auravoice",
+      "permissions": [
+        "RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      "expo-audio"
+    ]
+  }
+}

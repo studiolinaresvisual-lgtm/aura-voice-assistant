@@ -1,0 +1,88 @@
+export interface BehaviorRule {
+  id: string;
+  rule: string;
+  category: string;
+  createdAt: string;
+}
+
+export interface MemoryItem {
+  id: string;
+  fact: string;
+  category: string;
+  createdAt: string;
+}
+
+export interface SkillItem {
+  id: string;
+  name: string;
+  trigger: string;
+  steps: string;
+  createdAt: string;
+}
+
+export interface KnowledgeSection {
+  title: string;
+  content: string;
+  keywords: string[];
+}
+
+export interface KnowledgePack {
+  id: string;
+  topic: string;
+  summary: string;
+  sections: KnowledgeSection[];
+  source: 'research' | 'manual';
+  updatedAt: string;
+}
+
+export interface AssistantProfile {
+  name: string;
+  voiceName: string;
+  language: string;
+  basePersonality: string;
+}
+
+export interface BrainState {
+  profile: AssistantProfile;
+  rules: BehaviorRule[];
+  memories: MemoryItem[];
+  skills: SkillItem[];
+  knowledge: KnowledgePack[];
+}
+
+export interface PhoneActionPayload {
+  tipo:
+    | 'llamar'
+    | 'whatsapp'
+    | 'sms'
+    | 'correo'
+    | 'mapa'
+    | 'abrir_url'
+    | 'spotify'
+    | 'youtube'
+    | 'atajo_ios';
+  destino: string;
+  mensaje?: string;
+  asunto?: string;
+}
+
+export type VoiceStatus =
+  | 'idle'
+  | 'connecting'
+  | 'listening'
+  | 'thinking'
+  | 'speaking'
+  | 'error';
+
+export interface TranscriptItem {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  text: string;
+  timestamp: number;
+}
+
+export interface AppSettings {
+  geminiApiKey: string;
+  handsFreeMode: boolean;
+  vadThresholdDb: number;
+}

@@ -22,9 +22,18 @@
           "spotify",
           "youtube",
           "maps",
+          "comgooglemaps",
+          "waze",
           "tel",
+          "facetime",
           "sms",
-          "mailto"
+          "mailto",
+          "tg",
+          "music",
+          "instagram",
+          "snssdk1233",
+          "uber",
+          "calshow"
         ]
       }
     },

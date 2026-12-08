@@ -53,13 +53,23 @@ export interface BrainState {
 export interface PhoneActionPayload {
   tipo:
     | 'llamar'
+    | 'facetime'
     | 'whatsapp'
+    | 'telegram'
     | 'sms'
     | 'correo'
     | 'mapa'
+    | 'google_maps'
+    | 'waze'
     | 'abrir_url'
     | 'spotify'
+    | 'apple_music'
     | 'youtube'
+    | 'instagram'
+    | 'tiktok'
+    | 'uber'
+    | 'calendario'
+    | 'ajustes'
     | 'atajo_ios';
   destino: string;
   mensaje?: string;
@@ -83,6 +93,7 @@ export interface TranscriptItem {
 
 export interface AppSettings {
   geminiApiKey: string;
+  githubToken: string;
   handsFreeMode: boolean;
   vadThresholdDb: number;
 }

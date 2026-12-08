@@ -25,6 +25,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onSaveSettings,
 }) => {
   const [geminiApiKey, setGeminiApiKey] = useState(settings.geminiApiKey);
+  const [githubToken, setGithubToken] = useState(settings.githubToken ?? '');
   const [handsFreeMode, setHandsFreeMode] = useState(settings.handsFreeMode);
   const [assistantName, setAssistantName] = useState('Aura');
   const [voiceName, setVoiceName] = useState('Aoede');
@@ -40,6 +41,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     const next: AppSettings = {
       ...settings,
       geminiApiKey: geminiApiKey.trim(),
+      githubToken: githubToken.trim(),
       handsFreeMode,
     };
     onSaveSettings(next);
@@ -70,6 +72,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <Text style={styles.hint}>
           Se guarda de forma privada dentro de tu iPhone. No necesita ningún servidor en tu computadora.
         </Text>
+
+        <Text style={styles.label}>Token de GitHub (opcional — para auto-modificar su propio código)</Text>
+        <TextInput
+          value={githubToken}
+          onChangeText={setGithubToken}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          placeholder="ghp_... (opcional)"
+          placeholderTextColor="#64748B"
+          style={styles.input}
+        />
       </View>
 
       <View style={styles.card}>

@@ -86,7 +86,12 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
       },
     });
 
-    client.configure(settings.geminiApiKey, settings.handsFreeMode, settings.vadThresholdDb);
+    client.configure(
+      settings.geminiApiKey,
+      settings.handsFreeMode,
+      settings.vadThresholdDb,
+      settings.githubToken
+    );
     clientRef.current = client;
 
     return () => {
@@ -99,7 +104,8 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
     clientRef.current?.configure(
       settings.geminiApiKey,
       settings.handsFreeMode,
-      settings.vadThresholdDb
+      settings.vadThresholdDb,
+      settings.githubToken
     );
   }, [settings]);
 

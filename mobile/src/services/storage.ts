@@ -5,6 +5,7 @@ const SETTINGS_KEY = '@aura_settings_standalone_v1';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   geminiApiKey: process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '',
+  githubToken: '',
   handsFreeMode: true,
   vadThresholdDb: -34,
 };

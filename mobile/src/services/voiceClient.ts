@@ -20,8 +20,10 @@ import {
   loadLocalBrain,
   queryLocalKnowledge,
   studyTopicLocally,
+  updateLocalProfile,
 } from './localBrain';
 import { executePhoneAction } from './phoneActions';
+import { selfModifyCodeOnGitHub } from './selfModify';
 import { base64ToBytes, bytesToBase64, concatBytes, stripWavHeader, wrapPcmAsWav } from './wav';
 
 export interface VoiceClientCallbacks {
@@ -135,7 +137,7 @@ const LIVE_TOOLS = [
       {
         name: 'ejecutar_accion_telefono',
         description:
-          'Controla el iPhone ejecutando una acción real: llamar, whatsapp, sms, correo, mapa, abrir_url, spotify, youtube o atajo_ios (Atajos de Apple).',
+          'Controla el iPhone ejecutando una acción real: llamar, facetime, whatsapp, telegram, sms, correo, mapa, google_maps, waze, spotify, apple_music, youtube, instagram, tiktok, uber, calendario, ajustes, abrir_url o atajo_ios (para linterna, alarmas, Wi-Fi, Bluetooth, brillo, volumen, recordatorios, domótica y cualquier Atajo de Apple).',
         behavior: 'NON_BLOCKING',
         parameters: {
           type: 'OBJECT',
@@ -143,16 +145,54 @@ const LIVE_TOOLS = [
             tipo: {
               type: 'STRING',
               description:
-                'llamar | whatsapp | sms | correo | mapa | abrir_url | spotify | youtube | atajo_ios',
+                'llamar | facetime | whatsapp | telegram | sms | correo | mapa | google_maps | waze | spotify | apple_music | youtube | instagram | tiktok | uber | calendario | ajustes | abrir_url | atajo_ios',
             },
             destino: {
               type: 'STRING',
-              description: 'Teléfono, dirección, email, búsqueda, URL o nombre exacto del Atajo.',
+              description: 'Teléfono, dirección, email, búsqueda, usuario, URL o nombre exacto del Atajo de Apple.',
             },
-            mensaje: { type: 'STRING', description: 'Texto del mensaje o parámetro.' },
+            mensaje: { type: 'STRING', description: 'Texto del mensaje o parámetro para el Atajo.' },
             asunto: { type: 'STRING', description: 'Asunto (solo correo).' },
           },
           required: ['tipo', 'destino'],
+        },
+      },
+      {
+        name: 'cambiar_perfil_voz',
+        description:
+          'Cambia inmediatamente tu propia voz, tu nombre o tu personalidad base cuando el usuario te lo pida hablando. Voces disponibles: Aoede, Kore (femeninas), Puck, Charon, Fenrir (masculinas).',
+        behavior: 'NON_BLOCKING',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            voz: {
+              type: 'STRING',
+              description: 'Nombre de la voz: Aoede | Kore | Puck | Charon | Fenrir',
+            },
+            nombre: { type: 'STRING', description: 'Nuevo nombre para ti si el usuario quiere renombrarte.' },
+            personalidad: { type: 'STRING', description: 'Nueva personalidad base si el usuario quiere cambiarla.' },
+          },
+        },
+      },
+      {
+        name: 'modificar_mi_codigo',
+        description:
+          'Auto-modifica tu propio código fuente en GitHub cuando el usuario te pida cambiar tu interfaz, colores, pantallas o agregar nuevas funciones avanzadas, y dispara una nueva compilación del .ipa.',
+        behavior: 'NON_BLOCKING',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            archivo: {
+              type: 'STRING',
+              description:
+                'Ruta del archivo en el repo (ej. mobile/src/components/VoiceOrb.tsx, mobile/src/screens/VoiceScreen.tsx, mobile/src/services/phoneActions.ts).',
+            },
+            instruccion: {
+              type: 'STRING',
+              description: 'Descripción exacta del cambio de código que debes programar.',
+            },
+          },
+          required: ['archivo', 'instruccion'],
         },
       },
     ],
@@ -167,6 +207,7 @@ export class VoiceClient {
   private meterTimer: ReturnType<typeof setInterval> | null = null;
 
   private apiKey = '';
+  private githubToken = '';
   private handsFreeMode = true;
   private vadThresholdDb = -34;
   private active = false;
@@ -182,8 +223,14 @@ export class VoiceClient {
     this.callbacks = callbacks;
   }
 
-  configure(apiKey: string, handsFreeMode: boolean, vadThresholdDb: number): void {
+  configure(
+    apiKey: string,
+    handsFreeMode: boolean,
+    vadThresholdDb: number,
+    githubToken = ''
+  ): void {
     this.apiKey = apiKey.trim();
+    this.githubToken = githubToken.trim();
     this.handsFreeMode = handsFreeMode;
     this.vadThresholdDb = vadThresholdDb;
   }
@@ -533,6 +580,55 @@ export class VoiceClient {
         const result = await executePhoneAction(action);
         this.callbacks.onTranscript('system', `📱 ${result.label}`);
         return { ok: result.ok, mensaje: result.label };
+      }
+
+      if (name === 'cambiar_perfil_voz') {
+        const patch: { voiceName?: string; name?: string; basePersonality?: string } = {};
+        if (args.voz) patch.voiceName = String(args.voz).trim();
+        if (args.nombre) patch.name = String(args.nombre).trim();
+        if (args.personalidad) patch.basePersonality = String(args.personalidad).trim();
+
+        const updated = await updateLocalProfile(patch);
+        this.callbacks.onAssistantName?.(updated.profile.name);
+        this.callbacks.onBrainEvent(
+          'Auto-ajuste aplicado',
+          `Voz: ${updated.profile.voiceName} • Nombre: ${updated.profile.name}`
+        );
+        this.callbacks.onTranscript(
+          'system',
+          `🎙️ Voz/perfil actualizado (${updated.profile.voiceName}). Reconectando...`
+        );
+
+        // Reconecta la sesión en 1.5s para que el cambio de voz surta efecto inmediato
+        setTimeout(() => {
+          if (this.active) {
+            void this.stopSession().then(() => this.startSession());
+          }
+        }, 1800);
+
+        return {
+          ok: true,
+          mensaje: `Listo, cambié a voz ${updated.profile.voiceName} (${updated.profile.name}). En un segundo reconecto con mi nueva voz.`,
+        };
+      }
+
+      if (name === 'modificar_mi_codigo') {
+        const archivo = String(args.archivo ?? '').trim();
+        const instruccion = String(args.instruccion ?? '').trim();
+        if (!archivo || !instruccion) {
+          return { ok: false, error: 'Falta indicar archivo e instrucción.' };
+        }
+        this.callbacks.onBrainEvent('Auto-modificando código...', `${archivo}`);
+        this.callbacks.onTranscript('system', `🛠️ Editando mi propio código: ${archivo}...`);
+
+        const result = await selfModifyCodeOnGitHub({
+          geminiApiKey: this.apiKey,
+          githubToken: this.githubToken,
+          filePath: archivo,
+          instruction: instruccion,
+        });
+        this.callbacks.onTranscript('system', `${result.ok ? '✅' : '⚠️'} ${result.message}`);
+        return result;
       }
 
       return { ok: false, error: `Herramienta desconocida: ${name}` };

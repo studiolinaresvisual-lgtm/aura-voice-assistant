@@ -34,7 +34,7 @@ export interface VoiceClientCallbacks {
   onAssistantName?: (name: string) => void;
 }
 
-const GEMINI_LIVE_MODEL = 'models/gemini-3.8-live';
+const GEMINI_LIVE_MODEL = 'models/gemini-2.5-flash-native-audio-preview-12-2025';
 
 const RECORDING_OPTIONS: RecordingOptions = {
   extension: '.wav',
@@ -67,7 +67,6 @@ const LIVE_TOOLS = [
         name: 'guardar_regla',
         description:
           'Guarda una nueva regla permanente de comportamiento, tono o preferencia que el usuario indicó para mejorar cómo respondes en el futuro.',
-        behavior: 'NON_BLOCKING',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -81,7 +80,6 @@ const LIVE_TOOLS = [
         name: 'guardar_memoria',
         description:
           'Guarda un dato importante, contacto, preferencia o hecho personal del usuario en la memoria permanente local del iPhone.',
-        behavior: 'NON_BLOCKING',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -95,7 +93,6 @@ const LIVE_TOOLS = [
         name: 'crear_habilidad',
         description:
           'Guarda una habilidad o flujo repetible que el usuario te enseñó para ejecutarlo en el futuro.',
-        behavior: 'NON_BLOCKING',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -110,7 +107,6 @@ const LIVE_TOOLS = [
         name: 'estudiar_tema',
         description:
           'Investiga a fondo un tema (ej. La Biblia, historia, finanzas) y almacena todo el conocimiento estructurado en la Biblioteca local del iPhone.',
-        behavior: 'NON_BLOCKING',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -124,7 +120,6 @@ const LIVE_TOOLS = [
         name: 'consultar_conocimiento',
         description:
           'Busca información detallada dentro de la Biblioteca de Conocimiento local guardada en el iPhone.',
-        behavior: 'NON_BLOCKING',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -138,7 +133,6 @@ const LIVE_TOOLS = [
         name: 'ejecutar_accion_telefono',
         description:
           'Controla el iPhone ejecutando una acción real: llamar, facetime, whatsapp, telegram, sms, correo, mapa, google_maps, waze, spotify, apple_music, youtube, instagram, tiktok, uber, calendario, ajustes, abrir_url o atajo_ios (para linterna, alarmas, Wi-Fi, Bluetooth, brillo, volumen, recordatorios, domótica y cualquier Atajo de Apple).',
-        behavior: 'NON_BLOCKING',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -161,7 +155,6 @@ const LIVE_TOOLS = [
         name: 'cambiar_perfil_voz',
         description:
           'Cambia inmediatamente tu propia voz, tu nombre o tu personalidad base cuando el usuario te lo pida hablando. Voces disponibles: Aoede, Kore (femeninas), Puck, Charon, Fenrir (masculinas).',
-        behavior: 'NON_BLOCKING',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -178,7 +171,6 @@ const LIVE_TOOLS = [
         name: 'modificar_mi_codigo',
         description:
           'Auto-modifica tu propio código fuente en GitHub cuando el usuario te pida cambiar tu interfaz, colores, pantallas o agregar nuevas funciones avanzadas, y dispara una nueva compilación del .ipa.',
-        behavior: 'NON_BLOCKING',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -316,11 +308,12 @@ export class VoiceClient {
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       if (this.active) {
         this.active = false;
         void this.stopRecordingInternal();
-        this.setStatus('idle', 'Sesión finalizada');
+        const reason = ev?.reason ? ` (${ev.code}: ${ev.reason.slice(0, 80)})` : '';
+        this.setStatus('idle', `Sesión finalizada${reason}`);
       }
     };
   }

@@ -273,29 +273,7 @@ Investiga y genera una guía de conocimiento rica, detallada y verificada en esp
 }
 Genera entre 6 y 10 secciones densas y bien organizadas.`;
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        tools: [{ google_search: {} }],
-      }),
-    }
-  );
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Error de Gemini (${res.status}): ${errText.slice(0, 140)}`);
-  }
-
-  const data = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  const rawText = (
-    data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
-  ).trim();
+  const rawText = await callReasoningModel(apiKey, prompt, false);
 
   const jsonMatch = rawText.match(/\{[\s\S]*\}/);
   let summary = `Conocimiento estudiado sobre ${topic}.`;
@@ -384,21 +362,33 @@ export async function appendConversationTurn(
 }
 
 /**
- * Llama al modelo de razonamiento más capaz disponible (gemini-3.5-flash con respaldo a gemini-3.5-flash-lite).
+ * Llama al modelo de razonamiento más capaz disponible en el plan gratuito con respaldo automático
+ * (gemini-flash-latest -> gemini-3.5-flash-lite -> gemini-3.5-flash) sin disparar 429 de grounding.
  */
 async function callReasoningModel(
   apiKey: string,
   prompt: string,
-  useSearch = true
+  useSearch = false
 ): Promise<string> {
-  const models = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+  const attempts: Array<{ model: string; search: boolean }> = useSearch
+    ? [
+        { model: 'gemini-flash-latest', search: true },
+        { model: 'gemini-flash-latest', search: false },
+        { model: 'gemini-3.5-flash-lite', search: false },
+        { model: 'gemini-3.5-flash', search: false },
+      ]
+    : [
+        { model: 'gemini-flash-latest', search: false },
+        { model: 'gemini-3.5-flash-lite', search: false },
+        { model: 'gemini-3.5-flash', search: false },
+      ];
   let lastErr = '';
 
-  for (const model of models) {
+  for (const { model, search } of attempts) {
     const body: Record<string, unknown> = {
       contents: [{ parts: [{ text: prompt }] }],
     };
-    if (useSearch) {
+    if (search) {
       body.tools = [{ google_search: {} }];
     }
 
@@ -467,7 +457,7 @@ ${extraContext ? `CONTEXTO ADICIONAL:\n${extraContext}` : ''}
 
 Entrega un análisis claro, incisivo y directo en español, listo para explicarse con naturalidad por voz (máximo 2-3 párrafos densos en valor, sin paja).`;
 
-  return callReasoningModel(apiKey, prompt, true);
+  return callReasoningModel(apiKey, prompt, false);
 }
 
 /**

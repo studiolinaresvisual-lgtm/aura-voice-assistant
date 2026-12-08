@@ -52,15 +52,32 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   const listRef = useRef<FlatList<TranscriptItem>>(null);
 
   const pushMessage = (role: 'user' | 'assistant' | 'system', text: string) => {
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        role,
-        text,
-        timestamp: Date.now(),
-      },
-    ]);
+    setMessages((prev) => {
+      const now = Date.now();
+      const last = prev[prev.length - 1];
+      // Unir fragmentos consecutivos del mismo turno (user o assistant) en un solo párrafo
+      if (role !== 'system' && last && last.role === role && now - last.timestamp < 20000) {
+        const needsSpace =
+          last.text.length > 0 &&
+          !/[\s\n]$/.test(last.text) &&
+          !/^[\s.,!?;:)\]}]/.test(text);
+        const merged = {
+          ...last,
+          text: `${last.text}${needsSpace ? ' ' : ''}${text}`,
+          timestamp: now,
+        };
+        return [...prev.slice(0, -1), merged];
+      }
+      return [
+        ...prev,
+        {
+          id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
+          role,
+          text,
+          timestamp: now,
+        },
+      ];
+    });
   };
 
   useEffect(() => {

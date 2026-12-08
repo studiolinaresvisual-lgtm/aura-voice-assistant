@@ -16,7 +16,10 @@ import {
   addLocalMemory,
   addLocalRule,
   addLocalSkill,
+  appendConversationTurn,
+  autoExtractMemories,
   buildLocalSystemInstruction,
+  deepThinkWithAI,
   loadLocalBrain,
   queryLocalKnowledge,
   studyTopicLocally,
@@ -63,6 +66,25 @@ const LIVE_TOOLS = [
   { googleSearch: {} },
   {
     functionDeclarations: [
+      {
+        name: 'pensar_profundo',
+        description:
+          'Activa tu núcleo de razonamiento profundo (con acceso a todo tu historial, memorias, biblioteca local y búsqueda en Google). Úsalo SIEMPRE ante preguntas complejas, análisis, estrategia, programación, comparaciones o decisiones importantes.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            pregunta: {
+              type: 'STRING',
+              description: 'La pregunta o problema exacto a analizar en profundidad.',
+            },
+            contexto: {
+              type: 'STRING',
+              description: 'Contexto adicional relevante de la conversación actual.',
+            },
+          },
+          required: ['pregunta'],
+        },
+      },
       {
         name: 'guardar_regla',
         description:
@@ -206,6 +228,7 @@ export class VoiceClient {
   private status: VoiceStatus = 'idle';
 
   private outputAudioChunks: Uint8Array[] = [];
+  private turnsSinceAutoMemory = 0;
   private hasSpoken = false;
   private lastSpeechAt = 0;
   private turnStartedAt = 0;
@@ -333,6 +356,18 @@ export class VoiceClient {
     }
     this.callbacks.onMeterLevel(0);
     this.setStatus('idle');
+    // Extraer memorias importantes en segundo plano al cerrar la sesión
+    if (this.apiKey && this.turnsSinceAutoMemory > 0) {
+      this.turnsSinceAutoMemory = 0;
+      void autoExtractMemories(this.apiKey).then((count) => {
+        if (count > 0) {
+          this.callbacks.onBrainEvent(
+            'Memoria automática',
+            `Guardé ${count} dato(s) importante(s) de nuestra charla`
+          );
+        }
+      });
+    }
   }
 
   async interrupt(): Promise<void> {
@@ -466,10 +501,12 @@ export class VoiceClient {
 
     if (serverContent.inputTranscription?.text) {
       this.callbacks.onTranscript('user', serverContent.inputTranscription.text);
+      void appendConversationTurn('user', serverContent.inputTranscription.text);
     }
 
     if (serverContent.outputTranscription?.text) {
       this.callbacks.onTranscript('assistant', serverContent.outputTranscription.text);
+      void appendConversationTurn('assistant', serverContent.outputTranscription.text);
     }
 
     if (serverContent.modelTurn?.parts) {
@@ -481,6 +518,18 @@ export class VoiceClient {
     }
 
     if (serverContent.turnComplete) {
+      this.turnsSinceAutoMemory++;
+      if (this.turnsSinceAutoMemory >= 4 && this.apiKey) {
+        this.turnsSinceAutoMemory = 0;
+        void autoExtractMemories(this.apiKey).then((count) => {
+          if (count > 0) {
+            this.callbacks.onBrainEvent(
+              'Memoria automática',
+              `Guardé ${count} dato(s) nuevo(s) en tu memoria`
+            );
+          }
+        });
+      }
       if (this.outputAudioChunks.length > 0) {
         const pcm = concatBytes(this.outputAudioChunks);
         this.outputAudioChunks = [];
@@ -497,6 +546,14 @@ export class VoiceClient {
     args: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
     try {
+      if (name === 'pensar_profundo') {
+        const pregunta = String(args.pregunta ?? '').trim();
+        const contexto = args.contexto ? String(args.contexto) : undefined;
+        this.callbacks.onTranscript('system', '🧠 Analizando en profundidad...');
+        const analisis = await deepThinkWithAI(this.apiKey, pregunta, contexto);
+        return { ok: true, analisis };
+      }
+
       if (name === 'guardar_regla') {
         const { item } = await addLocalRule(
           String(args.regla ?? ''),

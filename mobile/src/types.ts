@@ -42,12 +42,19 @@ export interface AssistantProfile {
   basePersonality: string;
 }
 
+export interface ConversationTurn {
+  role: 'user' | 'assistant';
+  text: string;
+  timestamp: number;
+}
+
 export interface BrainState {
   profile: AssistantProfile;
   rules: BehaviorRule[];
   memories: MemoryItem[];
   skills: SkillItem[];
   knowledge: KnowledgePack[];
+  recentTurns: ConversationTurn[];
 }
 
 export interface PhoneActionPayload {

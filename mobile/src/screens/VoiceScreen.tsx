@@ -318,7 +318,7 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
         <View>
           <Text style={styles.title}>{assistantName}</Text>
           <Text style={styles.subtitle}>
-            {offlineMode ? 'Modo Offline • 100% en iPhone' : 'Modo Online • Gemini 3.8 Live'}
+            {offlineMode ? 'Modo Offline • 100% en iPhone' : 'Cerebro Dual • Voz + Análisis Profundo'}
           </Text>
         </View>
 
